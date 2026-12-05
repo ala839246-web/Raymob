@@ -298,7 +298,7 @@ int main() {
             if (pts[i].life <= 0) pts.erase(pts.begin() + i);
         }
         for (int i = (int)sws.size() - 1; i >= 0; i--) {
-            sws[i].life -= dt; sws[i].radius += (sws[i].maxR - sws[i].r) * 8 * dt; sws[i].r = sws[i].radius;
+            sws[i].life -= dt; sws[i].r += (sws[i].maxR - sws[i].r) * 8 * dt;
             if (sws[i].life <= 0) sws.erase(sws.begin() + i);
         }
 
@@ -352,4 +352,3 @@ int main() {
     CloseWindow();
     return 0;
 }
-

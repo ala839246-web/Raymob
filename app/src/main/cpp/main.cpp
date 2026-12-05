@@ -25,9 +25,7 @@ Sound MakeSnd(float freq, float dur, int type) {
         d[i] = (short)(Cl(s * env * env, -1.0f, 1.0f) * 20000.0f);
     }
     Wave w = {(unsigned int)n, (unsigned int)sr, 16, 1, d};
-    Sound snd = LoadSoundFromWave(w);
-    free(d);
-    return snd;
+    Sound snd = LoadSoundFromWave(w); free(d); return snd;
 }
 
 void DrawArena(float t, float fl) {
@@ -87,7 +85,7 @@ void DrawWr(const Wr& w, float t) {
     DrawCube({0,0.60f,0}, tw,0.58f,0.44f, w.fem ? g1 : sk);
     DrawSphere({-tw*0.56f,0.82f,0},0.20f,g1); DrawSphere({tw*0.56f,0.82f,0},0.20f,g1);
     DrawSphere({0,1.18f,0},0.25f,sk); DrawCylinder({0,1.27f,0},0.26f,0.26f,0.11f,14,g1);
-    if (w.fem) { DrawCube({0,1.08f,-0.25f}, 0.22f,0.52f,0.16f, w.hair); }
+    if (w.fem) DrawCube({0,1.08f,-0.25f}, 0.22f,0.52f,0.16f, w.hair);
     DrawSphere({-0.09f,1.18f,0.23f},0.042f,w.ip?SKYBLUE:RED); DrawSphere({0.09f,1.18f,0.23f},0.042f,w.ip?SKYBLUE:RED);
     for (int s=-1; s<=1; s+=2) {
         rlPushMatrix(); rlTranslatef(s*(tw*0.64f),0.78f,0); rlRotatef(s<0?la:ra,1,0,0);
@@ -107,6 +105,8 @@ int main() {
     SetTargetFPS(60);
 
     Sound sHit = MakeSnd(140, 0.14f, 1), sBoom = MakeSnd(75, 0.45f, 1), sWave = MakeSnd(520, 0.22f, 2), sBell = MakeSnd(880, 0.55f, 0);
+    const char* bgFile = "Screenshot_2026-12-05-12-34-34-839_com.google.android.googlequicksearchbox-edit.jpg";
+    Texture2D bg = FileExists(bgFile) ? LoadTexture(bgFile) : Texture2D{0};
 
     Hero roster[4] = {
         {"TITAN",    "THUNDER BOMB", false, 5.2f, 12.0f, {25,115,240,255}, {240,190,35,255}, {40,30,20,255}},
@@ -146,12 +146,13 @@ int main() {
         if (inMenu) {
             BeginDrawing();
             ClearBackground({10, 12, 26, 255});
+            if (bg.id > 0) DrawTexturePro(bg, {0,0,(float)bg.width,(float)bg.height}, {0,0,sw,sh}, {0,0}, 0, {255,255,255,140});
             const char* ttl = "CHOOSE YOUR WRESTLER"; int tfs = (int)(34*sc);
             DrawText(ttl, (int)(sw*0.5f - MeasureText(ttl, tfs)*0.5f), (int)(36*sc), tfs, GOLD);
             float cw = sw*0.20f, ch = sh*0.56f, gap = sw*0.03f, sx = (sw - (cw*4 + gap*3))*0.5f, sy = sh*0.20f;
             for (int i=0; i<4; i++) {
                 Rectangle card = {sx + i*(cw+gap), sy, cw, ch};
-                DrawRectangleRounded(card, 0.12f, 8, {24, 30, 52, 255});
+                DrawRectangleRounded(card, 0.12f, 8, {20, 24, 44, 215});
                 DrawRectangleRoundedLines(card, 0.12f, 8, 3, roster[i].c1);
                 DrawCircle((int)(card.x+cw*0.5f), (int)(card.y+ch*0.26f), 34*sc, roster[i].c1);
                 int nfs = (int)(22*sc); DrawText(roster[i].name, (int)(card.x+cw*0.5f-MeasureText(roster[i].name,nfs)*0.5f), (int)(card.y+ch*0.50f), nfs, WHITE);
@@ -279,6 +280,7 @@ int main() {
         }
         EndDrawing();
     }
+    if (bg.id > 0) UnloadTexture(bg);
     UnloadSound(sHit); UnloadSound(sBoom); UnloadSound(sWave); UnloadSound(sBell);
     CloseAudioDevice(); CloseWindow(); return 0;
 }

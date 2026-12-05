@@ -1,6 +1,6 @@
 #include "raylib.h"
 #include "raymath.h"
-#include <cmath>
+#include <math.h>
 #include <cstdlib>
 #include <cstdio>
 

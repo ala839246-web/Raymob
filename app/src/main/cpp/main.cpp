@@ -3,508 +3,353 @@
 #include "rlgl.h"
 #include <vector>
 #include <cmath>
-#include <algorithm>
 
-// ==========================================
-// 1. هياكل البيانات (الجسيمات، الموجات، المصارعين)
-// ==========================================
-struct Particle {
-    Vector3 pos;
-    Vector3 vel;
-    Color color;
-    float size;
-    float life;
-    float maxLife;
-};
+struct Particle { Vector3 pos, vel; Color col; float sz, life, maxL; };
+struct Shockwave { Vector3 pos; float r, maxR, life; Color col; };
+struct WaveShot { Vector3 pos, vel; bool active; float life; };
 
-struct Shockwave {
-    Vector3 pos;
-    float radius;
-    float maxRadius;
-    float life;
-    Color color;
-};
-
-struct EnergyWave {
-    Vector3 pos;
-    Vector3 vel;
-    bool fromPlayer;
-    bool active;
-    float life;
-};
-
-enum WrestlerState {
-    STATE_IDLE,
-    STATE_MOVE,
-    STATE_ATTACK,
-    STATE_BLOCK,
-    STATE_SKILL_SLAM,
-    STATE_FINISHER,
-    STATE_HITSTUN,
-    STATE_KO
-};
-
+enum State { IDLE, MOVE, ATK, BLK, SLAM, FIN, STUN, KO };
 struct Wrestler {
-    Vector3 pos;
-    Vector3 vel;
-    float angle;
-    float hp;
-    float maxHp;
-    float energy;       // من 0 إلى 100 (للمهارات والضربة القاضية)
-    WrestlerState state;
-    float stateTimer;
-    float animTime;
-    float hitFlash;
-    bool hitRegistered;
-    Color primaryColor;
-    Color secondaryColor;
-    bool isPlayer;
+    Vector3 pos, vel;
+    float ang, hp, maxHp, en, timer, anim, flash;
+    bool hitReg, isP;
+    State st;
+    Color c1, c2;
 };
 
-// ==========================================
-// 2. دوال مساعدة للرسم ثلاثي الأبعاد والجمهور
-// ==========================================
-static float ClampF(float v, float mn, float mx) {
-    return (v < mn) ? mn : (v > mx ? mx : v);
-}
+static float ClampF(float v, float a, float b) { return v < a ? a : (v > b ? b : v); }
 
-void DrawArenaEnvironment(float timeSec, float flashIntensity) {
-    const float ringHalf = 6.2f;
-    const float matY = 1.0f;
+void DrawArena(float t, float fl) {
+    float h = 6.2f, y = 1.0f;
+    DrawCube({0, 0.45f, 0}, h * 2.1f, 0.9f, h * 2.1f, {20, 28, 52, 255});
+    DrawCube({0, 0.50f, 0}, h * 2.12f, 0.18f, h * 2.12f, {215, 165, 35, 255});
+    DrawCube({0, y - 0.05f, 0}, h * 2.0f, 0.1f, h * 2.0f, {228, 232, 240, 255});
+    DrawCylinder({0, y + 0.005f, 0}, 2.2f, 2.2f, 0.01f, 28, {25, 45, 95, 255});
+    DrawCylinder({0, y + 0.01f, 0}, 1.5f, 1.5f, 0.01f, 28, {200, 35, 45, 255});
+    DrawCylinder({0, y + 0.015f, 0}, 0.9f, 0.9f, 0.01f, 28, {240, 190, 40, 255});
 
-    // قاعدة الحلبة (Apron)
-    DrawCube({0.0f, 0.45f, 0.0f}, ringHalf * 2.1f, 0.9f, ringHalf * 2.1f, Color{20, 28, 52, 255});
-    DrawCube({0.0f, 0.50f, 0.0f}, ringHalf * 2.12f, 0.18f, ringHalf * 2.12f, Color{215, 165, 35, 255});
-
-    // أرضية الحلبة (Mat)
-    DrawCube({0.0f, matY - 0.05f, 0.0f}, ringHalf * 2.0f, 0.1f, ringHalf * 2.0f, Color{228, 232, 240, 255});
-
-    // شعار دائري مضيء في منتصف الحلبة
-    DrawCylinder({0.0f, matY + 0.005f, 0.0f}, 2.2f, 2.2f, 0.01f, 32, Color{25, 45, 95, 255});
-    DrawCylinder({0.0f, matY + 0.01f, 0.0f}, 1.7f, 1.7f, 0.01f, 32, Color{200, 35, 45, 255});
-    DrawCylinder({0.0f, matY + 0.015f, 0.0f}, 1.2f, 1.2f, 0.01f, 32, Color{240, 190, 40, 255});
-
-    // الأعمدة الأربعة والوسائد (Turnbuckles)
-    Vector3 corners[4] = {
-        {-ringHalf, matY, -ringHalf},
-        { ringHalf, matY, -ringHalf},
-        { ringHalf, matY,  ringHalf},
-        {-ringHalf, matY,  ringHalf}
-    };
-    Color cornerColors[4] = {
-        Color{30, 100, 230, 255},
-        Color{220, 40, 40, 255},
-        Color{220, 40, 40, 255},
-        Color{30, 100, 230, 255}
-    };
-
+    Vector3 cr[4] = {{-h, y, -h}, {h, y, -h}, {h, y, h}, {-h, y, h}};
+    Color rc[3] = {{220, 45, 55, 255}, {245, 245, 250, 255}, {35, 110, 235, 255}};
     for (int i = 0; i < 4; i++) {
-        Vector3 c = corners[i];
-        DrawCylinder({c.x, matY + 0.9f, c.z}, 0.16f, 0.16f, 2.0f, 12, Color{180, 190, 205, 255});
-        // وسائد الزوايا
+        DrawCylinder({cr[i].x, y + 0.9f, cr[i].z}, 0.16f, 0.16f, 2.0f, 10, {180, 190, 205, 255});
         for (int r = 0; r < 3; r++) {
-            float ry = matY + 0.55f + r * 0.45f;
-            DrawCube({c.x * 0.96f, ry, c.z * 0.96f}, 0.28f, 0.22f, 0.28f, cornerColors[i]);
+            float ry = y + 0.55f + r * 0.45f;
+            Vector3 a = cr[i], b = cr[(i + 1) % 4];
+            a.y = ry; b.y = ry;
+            DrawCylinderEx(a, b, 0.045f, 0.045f, 8, rc[r]);
         }
     }
+    DrawPlane({0, 0, 0}, {50, 50}, {12, 14, 24, 255});
+    DrawCube({0, 5.0f, -16.5f}, 11.0f, 6.0f, 0.5f, {15, 20, 35, 255});
+    unsigned char g = (unsigned char)(160 + 75 * sinf(t * 3.0f));
+    DrawCube({0, 5.0f, -16.2f}, 9.8f, 4.8f, 0.1f, {40, 120, g, 255});
 
-    // الحبال الثلاثة المضيئة حول الحلبة
-    Color ropeColors[3] = {
-        Color{220, 45, 55, 255},
-        Color{240, 240, 245, 255},
-        Color{35, 110, 235, 255}
-    };
-    for (int r = 0; r < 3; r++) {
-        float ry = matY + 0.55f + r * 0.45f;
-        for (int i = 0; i < 4; i++) {
-            Vector3 a = corners[i];
-            Vector3 b = corners[(i + 1) % 4];
-            a.y = ry;
-            b.y = ry;
-            DrawCylinderEx(a, b, 0.045f, 0.045f, 8, ropeColors[r]);
-        }
-    }
-
-    // أرضية الصالة المحيطة
-    DrawPlane({0.0f, 0.0f, 0.0f}, {50.0f, 50.0f}, Color{12, 14, 24, 255});
-
-    // منصة الدخول والشاشة العملاقة في الخلف (Titantron)
-    DrawCube({0.0f, 0.35f, -11.5f}, 6.0f, 0.7f, 10.0f, Color{25, 28, 45, 255});
-    DrawCube({0.0f, 5.0f, -16.5f}, 11.0f, 6.0f, 0.5f, Color{15, 20, 35, 255});
-    unsigned char glow = (unsigned char)(160 + 75 * sinf(timeSec * 3.0f));
-    DrawCube({0.0f, 5.0f, -16.2f}, 9.8f, 4.8f, 0.1f, Color{40, 120, glow, 255});
-
-    // أعمدة نيون على جانبي المنصة
-    for (int side = -1; side <= 1; side += 2) {
-        DrawCube({side * 6.2f, 4.5f, -16.0f}, 0.5f, 9.0f, 0.5f, Color{240, 180, 30, 255});
-    }
-
-    // جمهور متحرك حول الحلبة
     for (int z = -12; z <= 12; z += 2) {
         for (int x = -14; x <= 14; x += 2) {
             if (fabsf((float)x) < 8.5f && fabsf((float)z) < 8.5f) continue;
-            if (fabsf((float)x) < 4.0f && z < -6) continue; // ممر الدخول
-            float bounce = 0.25f * fabsf(sinf(timeSec * 4.5f + x * 0.7f + z * 0.5f));
-            Color shirt = ((x + z) % 4 == 0) ? Color{200, 50, 60, 255}
-                        : ((x + z) % 3 == 0) ? Color{40, 110, 220, 255}
-                                             : Color{70, 75, 95, 255};
-            DrawCube({(float)x, 0.7f + bounce, (float)z}, 0.6f, 1.1f, 0.6f, shirt);
-            DrawSphere({(float)x, 1.45f + bounce, (float)z}, 0.25f, Color{210, 175, 145, 255});
+            float b = 0.25f * fabsf(sinf(t * 4.5f + x * 0.7f + z * 0.5f));
+            Color sc = ((x + z) % 2 == 0) ? Color{200, 50, 60, 255} : Color{40, 110, 220, 255};
+            DrawCube({(float)x, 0.7f + b, (float)z}, 0.6f, 1.1f, 0.6f, sc);
+            DrawSphere({(float)x, 1.45f + b, (float)z}, 0.24f, {210, 175, 145, 255});
         }
     }
-
-    // أضواء كاشفة (Spotlights) سينمائية من الأعلى
-    float sway = sinf(timeSec * 1.1f) * 2.5f;
-    unsigned char beamAlpha = (unsigned char)(28 + flashIntensity * 45);
-    DrawCylinderEx({-8.0f, 14.0f, -8.0f}, {sway, 1.0f, 0.0f}, 0.3f, 3.8f, 12, Color{80, 180, 255, beamAlpha});
-    DrawCylinderEx({ 8.0f, 14.0f, -8.0f}, {-sway, 1.0f, 0.0f}, 0.3f, 3.8f, 12, Color{255, 190, 80, beamAlpha});
+    float sw = sinf(t * 1.1f) * 2.5f;
+    unsigned char ba = (unsigned char)(28 + fl * 45);
+    DrawCylinderEx({-8, 14, -8}, {sw, 1, 0}, 0.3f, 3.8f, 12, {80, 180, 255, ba});
+    DrawCylinderEx({ 8, 14, -8}, {-sw, 1, 0}, 0.3f, 3.8f, 12, {255, 190, 80, ba});
 }
 
-void DrawWrestlerModel(const Wrestler& w, float timeSec) {
+void DrawWrestler(const Wrestler& w, float t) {
     rlPushMatrix();
     rlTranslatef(w.pos.x, w.pos.y, w.pos.z);
-    rlRotatef(w.angle * RAD2DEG, 0.0f, 1.0f, 0.0f);
+    rlRotatef(w.ang * RAD2DEG, 0, 1, 0);
 
-    // حساب حركات الأطراف حسب الحالة
-    float legSwing = 0.0f;
-    float rArmAngle = -20.0f;
-    float lArmAngle = -20.0f;
-    float torsoLean = 0.0f;
-    float bounceY = 0.0f;
+    float leg = 0, ra = -25, la = -25, lean = 0, by = 0;
+    if (w.st == IDLE) { by = 0.05f * sinf(w.anim * 5); ra = -35 + 8 * sinf(w.anim * 5); }
+    else if (w.st == MOVE) { leg = 38 * sinf(w.anim * 11); ra = -30 - 30 * sinf(w.anim * 11); la = -30 + 30 * sinf(w.anim * 11); }
+    else if (w.st == ATK) { float p = 1.0f - (w.timer / 0.35f); ra = -95 * sinf(p * PI); lean = 18 * sinf(p * PI); }
+    else if (w.st == BLK) { ra = -75; la = -75; lean = -10; }
+    else if (w.st == SLAM) { ra = -140; la = -140; lean = 25; }
+    else if (w.st == FIN) { ra = -160; la = -160; lean = 35 * sinf(t * 20); }
+    else if (w.st == STUN) { lean = -28; ra = 20; la = 20; }
+    else if (w.st == KO) { rlTranslatef(0, 0.25f, 0); rlRotatef(-90, 1, 0, 0); }
 
-    if (w.state == STATE_IDLE) {
-        bounceY = 0.05f * sinf(w.animTime * 5.0f);
-        rArmAngle = -35.0f + 8.0f * sinf(w.animTime * 5.0f);
-        lArmAngle = -35.0f - 8.0f * sinf(w.animTime * 5.0f);
-    } else if (w.state == STATE_MOVE) {
-        legSwing = 38.0f * sinf(w.animTime * 11.0f);
-        rArmAngle = -30.0f - 30.0f * sinf(w.animTime * 11.0f);
-        lArmAngle = -30.0f + 30.0f * sinf(w.animTime * 11.0f);
-        bounceY = 0.06f * fabsf(sinf(w.animTime * 11.0f));
-    } else if (w.state == STATE_ATTACK) {
-        float p = 1.0f - (w.stateTimer / 0.35f);
-        rArmAngle = -95.0f * sinf(p * PI);
-        torsoLean = 18.0f * sinf(p * PI);
-    } else if (w.state == STATE_BLOCK) {
-        rArmAngle = -75.0f;
-        lArmAngle = -75.0f;
-        torsoLean = -10.0f;
-    } else if (w.state == STATE_SKILL_SLAM) {
-        rArmAngle = -140.0f;
-        lArmAngle = -140.0f;
-        torsoLean = 25.0f;
-    } else if (w.state == STATE_FINISHER) {
-        rArmAngle = -160.0f;
-        lArmAngle = -160.0f;
-        torsoLean = 35.0f * sinf(timeSec * 20.0f);
-    } else if (w.state == STATE_HITSTUN) {
-        torsoLean = -28.0f;
-        rArmAngle = 20.0f;
-        lArmAngle = 20.0f;
-    } else if (w.state == STATE_KO) {
-        rlTranslatef(0.0f, 0.25f, 0.0f);
-        rlRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+    Color sk = w.flash > 0 ? WHITE : Color{230, 185, 145, 255};
+    Color g1 = w.flash > 0 ? RED : w.c1;
+    Color g2 = w.flash > 0 ? ORANGE : w.c2;
+
+    if (w.en >= 100 && w.st != KO) {
+        float ar = 0.85f + 0.12f * sinf(t * 8);
+        DrawCylinder({0, 0.05f, 0}, ar, ar * 0.4f, 1.6f, 14, w.isP ? Color{255, 215, 0, 55} : Color{255, 40, 40, 55});
+    }
+    rlTranslatef(0, by, 0);
+
+    for (int s = -1; s <= 1; s += 2) {
+        rlPushMatrix();
+        rlTranslatef(s * 0.22f, 0.75f, 0);
+        rlRotatef(s * leg, 1, 0, 0);
+        DrawCube({0, -0.35f, 0}, 0.28f, 0.72f, 0.28f, sk);
+        DrawCube({0, -0.62f, 0.04f}, 0.31f, 0.26f, 0.36f, g2);
+        rlPopMatrix();
     }
 
-    Color skin = (w.hitFlash > 0.0f) ? WHITE : Color{230, 185, 145, 255};
-    Color gear1 = (w.hitFlash > 0.0f) ? RED : w.primaryColor;
-    Color gear2 = (w.hitFlash > 0.0f) ? ORANGE : w.secondaryColor;
+    rlPushMatrix();
+    rlTranslatef(0, 0.85f, 0);
+    rlRotatef(lean, 1, 0, 0);
+    DrawCube({0, 0.05f, 0}, 0.72f, 0.32f, 0.44f, g1);
+    DrawCube({0, 0.22f, 0}, 0.75f, 0.12f, 0.46f, {245, 200, 45, 255});
+    DrawCube({0, 0.58f, 0}, 0.84f, 0.62f, 0.48f, sk);
+    DrawSphere({-0.46f, 0.82f, 0}, 0.22f, g1);
+    DrawSphere({ 0.46f, 0.82f, 0}, 0.22f, g1);
+    DrawSphere({0, 1.15f, 0}, 0.26f, sk);
+    DrawCylinder({0, 1.22f, 0}, 0.27f, 0.27f, 0.12f, 14, g1);
+    DrawSphere({-0.09f, 1.16f, 0.23f}, 0.045f, w.isP ? SKYBLUE : RED);
+    DrawSphere({ 0.09f, 1.16f, 0.23f}, 0.045f, w.isP ? SKYBLUE : RED);
 
-    // ظل المصارع على الحلبة
-    if (w.state != STATE_KO) {
-        DrawCylinder({0.0f, 0.02f - (w.pos.y - 1.0f), 0.0f}, 0.65f, 0.65f, 0.02f, 16, Color{0, 0, 0, 90});
+    for (int s = -1; s <= 1; s += 2) {
+        rlPushMatrix();
+        rlTranslatef(s * 0.52f, 0.78f, 0);
+        rlRotatef(s < 0 ? la : ra, 1, 0, 0);
+        DrawCube({0, -0.32f, 0}, 0.24f, 0.66f, 0.24f, sk);
+        DrawSphere({0, -0.66f, 0}, 0.15f, g2);
+        rlPopMatrix();
     }
-
-    // هالة الطاقة إذا كانت الضربة القاضية جاهزة (100%)
-    if (w.energy >= 100.0f && w.state != STATE_KO) {
-        float auraR = 0.85f + 0.12f * sinf(timeSec * 8.0f);
-        DrawCylinder({0.0f, 0.05f, 0.0f}, auraR, auraR * 0.4f, 1.6f, 16,
-                     w.isPlayer ? Color{255, 215, 0, 55} : Color{255, 40, 40, 55});
-    }
-
-    rlTranslatef(0.0f, bounceY, 0.0f);
-
-    // الساق اليسرى
-    rlPushMatrix();
-    rlTranslatef(-0.22f, 0.75f, 0.0f);
-    rlRotatef(legSwing, 1.0f, 0.0f, 0.0f);
-    DrawCube({0.0f, -0.35f, 0.0f}, 0.28f, 0.72f, 0.28f, skin);
-    DrawCube({0.0f, -0.62f, 0.04f}, 0.31f, 0.26f, 0.36f, gear2); // حذاء المصارعة
+    if (w.st == BLK) DrawSphere({0, 0.55f, 0.35f}, 0.95f, {80, 200, 255, 65});
     rlPopMatrix();
-
-    // الساق اليمنى
-    rlPushMatrix();
-    rlTranslatef(0.22f, 0.75f, 0.0f);
-    rlRotatef(-legSwing, 1.0f, 0.0f, 0.0f);
-    DrawCube({0.0f, -0.35f, 0.0f}, 0.28f, 0.72f, 0.28f, skin);
-    DrawCube({0.0f, -0.62f, 0.04f}, 0.31f, 0.26f, 0.36f, gear2);
     rlPopMatrix();
-
-    // الجذع + الحزام + الأكتاف + الرأس
-    rlPushMatrix();
-    rlTranslatef(0.0f, 0.85f, 0.0f);
-    rlRotatef(torsoLean, 1.0f, 0.0f, 0.0f);
-
-    // شورت وحزام البطولة
-    DrawCube({0.0f, 0.05f, 0.0f}, 0.72f, 0.32f, 0.44f, gear1);
-    DrawCube({0.0f, 0.22f, 0.0f}, 0.75f, 0.12f, 0.46f, Color{245, 200, 45, 255});
-
-    // الصدر والعضلات
-    DrawCube({0.0f, 0.58f, 0.0f}, 0.84f, 0.62f, 0.48f, skin);
-    // دروع الكتف
-    DrawSphere({-0.46f, 0.82f, 0.0f}, 0.22f, gear1);
-    DrawSphere({ 0.46f, 0.82f, 0.0f}, 0.22f, gear1);
-
-    // الرأس + القناع / العصابة
-    DrawSphere({0.0f, 1.15f, 0.0f}, 0.26f, skin);
-    DrawCylinder({0.0f, 1.22f, 0.0f}, 0.27f, 0.27f, 0.12f, 16, gear1);
-    // العينان المضيئتان
-    DrawSphere({-0.09f, 1.16f, 0.23f}, 0.045f, w.isPlayer ? SKYBLUE : RED);
-    DrawSphere({ 0.09f, 1.16f, 0.23f}, 0.045f, w.isPlayer ? SKYBLUE : RED);
-
-    // الذراع اليسرى
-    rlPushMatrix();
-    rlTranslatef(-0.52f, 0.78f, 0.0f);
-    rlRotatef(lArmAngle, 1.0f, 0.0f, 0.0f);
-    DrawCube({0.0f, -0.32f, 0.0f}, 0.24f, 0.66f, 0.24f, skin);
-    DrawSphere({0.0f, -0.66f, 0.0f}, 0.15f, gear2); // قفاز
-    rlPopMatrix();
-
-    // الذراع اليمنى
-    rlPushMatrix();
-    rlTranslatef(0.52f, 0.78f, 0.0f);
-    rlRotatef(rArmAngle, 1.0f, 0.0f, 0.0f);
-    DrawCube({0.0f, -0.32f, 0.0f}, 0.24f, 0.66f, 0.24f, skin);
-    DrawSphere({0.0f, -0.66f, 0.0f}, 0.15f, gear2);
-    rlPopMatrix();
-
-    // درع الطاقة عند الدفاع
-    if (w.state == STATE_BLOCK) {
-        DrawSphere({0.0f, 0.55f, 0.35f}, 0.95f, Color{80, 200, 255, 65});
-    }
-
-    rlPopMatrix(); // نهاية الجذع
-    rlPopMatrix(); // نهاية المصارع
 }
 
-// ==========================================
-// 3. البرنامج الرئيسي
-// ==========================================
 int main() {
     InitWindow(0, 0, "3D Wrestling Championship");
     SetTargetFPS(60);
 
-    std::vector<Particle> particles;
-    std::vector<Shockwave> shockwaves;
-    std::vector<EnergyWave> energyWaves;
+    std::vector<Particle> pts;
+    std::vector<Shockwave> sws;
+    std::vector<WaveShot> shots;
 
-    auto SpawnBurst = [&](Vector3 origin, Color col, int count, float speed) {
-        for (int i = 0; i < count; i++) {
+    auto Burst = [&](Vector3 o, Color c, int n, float sp) {
+        for (int i = 0; i < n; i++) {
             float a = (float)GetRandomValue(0, 360) * DEG2RAD;
-            float sp = speed * ((float)GetRandomValue(40, 120) / 100.0f);
-            float vy = (float)GetRandomValue(20, 90) / 10.0f;
-            particles.push_back({
-                origin,
-                {cosf(a) * sp, vy, sinf(a) * sp},
-                col,
-                (float)GetRandomValue(8, 22) / 100.0f,
-                0.55f,
-                0.55f
-            });
+            float s = sp * ((float)GetRandomValue(40, 120) / 100.0f);
+            pts.push_back({o, {cosf(a)*s, (float)GetRandomValue(20, 90)/10.0f, sinf(a)*s}, c, (float)GetRandomValue(8, 22)/100.0f, 0.55f, 0.55f});
         }
     };
 
-    Wrestler player = {};
-    Wrestler enemy = {};
-    float skill1CD = 0.0f;
-    float skill2CD = 0.0f;
-    float aiAttackCD = 0.0f;
-    float camShake = 0.0f;
-    float finisherCineTimer = 0.0f;
-    float arenaFlash = 0.0f;
-    bool matchOver = false;
-    bool playerWon = false;
+    Wrestler p = {}, e = {};
+    float s1CD = 0, s2CD = 0, aiCD = 1.2f, shake = 0, cine = 0, flash = 0;
+    bool over = false, won = false;
 
-    auto ResetMatch = [&]() {
-        player = {{ -2.5f, 1.0f, 0.0f }, {0,0,0}, PI / 2.0f, 100.0f, 100.0f, 35.0f,
-                  STATE_IDLE, 0.0f, 0.0f, 0.0f, false, Color{25, 115, 240, 255}, Color{240, 190, 35, 255}, true};
-        enemy  = {{  2.5f, 1.0f, 0.0f }, {0,0,0}, -PI / 2.0f, 120.0f, 120.0f, 0.0f,
-                  STATE_IDLE, 0.0f, 0.0f, 0.0f, false, Color{210, 35, 45, 255}, Color{30, 30, 35, 255}, false};
-        particles.clear();
-        shockwaves.clear();
-        energyWaves.clear();
-        skill1CD = 0.0f;
-        skill2CD = 0.0f;
-        aiAttackCD = 1.2f;
-        camShake = 0.0f;
-        finisherCineTimer = 0.0f;
-        arenaFlash = 0.0f;
-        matchOver = false;
-        playerWon = false;
+    auto Reset = [&]() {
+        p = {{-2.5f, 1, 0}, {0,0,0}, PI/2, 100, 100, 35, 0, 0, 0, false, true, IDLE, {25,115,240,255}, {240,190,35,255}};
+        e = {{ 2.5f, 1, 0}, {0,0,0}, -PI/2, 120, 120, 0, 0, 0, 0, false, false, IDLE, {210,35,45,255}, {30,30,35,255}};
+        pts.clear(); sws.clear(); shots.clear();
+        s1CD = s2CD = shake = cine = flash = 0; aiCD = 1.2f; over = won = false;
     };
-    ResetMatch();
+    Reset();
 
-    Camera3D camera = {};
-    camera.up = {0.0f, 1.0f, 0.0f};
-    camera.fovy = 45.0f;
-    camera.projection = CAMERA_PERSPECTIVE;
+    Camera3D cam = {{0, 6, 10}, {0, 2, 0}, {0, 1, 0}, 45, CAMERA_PERSPECTIVE};
 
     while (!WindowShouldClose()) {
-        float dt = GetFrameTime();
-        if (dt > 0.05f) dt = 0.05f;
-        float timeSec = (float)GetTime();
+        float dt = ClampF(GetFrameTime(), 0.001f, 0.05f), t = (float)GetTime();
+        float sw = (float)GetScreenWidth(), sh = (float)GetScreenHeight(), sc = ClampF(sh / 720.0f, 0.75f, 1.6f);
 
-        float sw = (float)GetScreenWidth();
-        float sh = (float)GetScreenHeight();
-        float uiScale = ClampF(sh / 720.0f, 0.75f, 1.6f);
+        Vector2 jC = {125 * sc, sh - 125 * sc}, jK = jC; float jR = 75 * sc, bR = 42 * sc;
+        Vector2 bAtk = {sw - 95 * sc, sh - 105 * sc}, bBlk = {sw - 210 * sc, sh - 85 * sc};
+        Vector2 bS1 = {sw - 195 * sc, sh - 195 * sc}, bS2 = {sw - 90 * sc, sh - 220 * sc}, bFin = {sw - 295 * sc, sh - 165 * sc};
 
-        // مواقع أزرار التحكم باللمس
-        Vector2 joyCenter = {125.0f * uiScale, sh - 125.0f * uiScale};
-        float joyRadius = 75.0f * uiScale;
+        std::vector<Vector2> tp;
+        for (int i = 0; i < GetTouchPointCount(); i++) tp.push_back(GetTouchPosition(i));
+        if (tp.empty() && IsMouseButtonDown(MOUSE_BUTTON_LEFT)) tp.push_back(GetMousePosition());
 
-        Vector2 btnAttack   = {sw - 95.0f * uiScale,  sh - 105.0f * uiScale};
-        Vector2 btnBlock    = {sw - 210.0f * uiScale, sh - 85.0f * uiScale};
-        Vector2 btnSkill1   = {sw - 195.0f * uiScale, sh - 195.0f * uiScale};
-        Vector2 btnSkill2   = {sw - 90.0f * uiScale,  sh - 220.0f * uiScale};
-        Vector2 btnFinisher = {sw - 295.0f * uiScale, sh - 165.0f * uiScale};
-        float btnR = 42.0f * uiScale;
+        Vector2 mv = {0, 0};
+        bool pAtk = IsKeyPressed(KEY_J), pBlk = IsKeyDown(KEY_K), pS1 = IsKeyPressed(KEY_L), pS2 = IsKeyPressed(KEY_U), pFin = IsKeyPressed(KEY_SPACE);
+        if (IsKeyDown(KEY_W)) mv.y -= 1; if (IsKeyDown(KEY_S)) mv.y += 1;
+        if (IsKeyDown(KEY_A)) mv.x -= 1; if (IsKeyDown(KEY_D)) mv.x += 1;
 
-        // قراءة اللمس + الماوس
-        std::vector<Vector2> touches;
-        int tCount = GetTouchPointCount();
-        for (int i = 0; i < tCount; i++) {
-            touches.push_back(GetTouchPosition(i));
-        }
-        if (tCount == 0 && IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
-            touches.push_back(GetMousePosition());
-        }
-
-        Vector2 moveInput = {0.0f, 0.0f};
-        bool pressAttack = IsKeyPressed(KEY_J);
-        bool holdBlock   = IsKeyDown(KEY_K);
-        bool pressSkill1 = IsKeyPressed(KEY_L);
-        bool pressSkill2 = IsKeyPressed(KEY_U);
-        bool pressFinisher = IsKeyPressed(KEY_SPACE);
-
-        if (IsKeyDown(KEY_W) || IsKeyDown(KEY_UP))    moveInput.y -= 1.0f;
-        if (IsKeyDown(KEY_S) || IsKeyDown(KEY_DOWN))  moveInput.y += 1.0f;
-        if (IsKeyDown(KEY_A) || IsKeyDown(KEY_LEFT))  moveInput.x -= 1.0f;
-        if (IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT)) moveInput.x += 1.0f;
-
-        Vector2 joyKnob = joyCenter;
-        for (const auto& tp : touches) {
-            // عصا التحكم اليسرى
-            if (Vector2Distance(tp, joyCenter) <= joyRadius * 1.7f) {
-                Vector2 diff = Vector2Subtract(tp, joyCenter);
-                float len = Vector2Length(diff);
-                if (len > joyRadius) diff = Vector2Scale(Vector2Normalize(diff), joyRadius);
-                joyKnob = Vector2Add(joyCenter, diff);
-                moveInput.x = diff.x / joyRadius;
-                moveInput.y = diff.y / joyRadius;
+        for (auto& pt : tp) {
+            if (Vector2Distance(pt, jC) <= jR * 1.7f) {
+                Vector2 d = Vector2Subtract(pt, jC);
+                if (Vector2Length(d) > jR) d = Vector2Scale(Vector2Normalize(d), jR);
+                jK = Vector2Add(jC, d); mv = {d.x / jR, d.y / jR};
             }
-            if (CheckCollisionPointCircle(tp, btnAttack, btnR))   pressAttack = true;
-            if (CheckCollisionPointCircle(tp, btnBlock, btnR))    holdBlock = true;
-            if (CheckCollisionPointCircle(tp, btnSkill1, btnR))   pressSkill1 = true;
-            if (CheckCollisionPointCircle(tp, btnSkill2, btnR))   pressSkill2 = true;
-            if (CheckCollisionPointCircle(tp, btnFinisher, btnR * 1.15f)) pressFinisher = true;
+            if (CheckCollisionPointCircle(pt, bAtk, bR)) pAtk = true;
+            if (CheckCollisionPointCircle(pt, bBlk, bR)) pBlk = true;
+            if (CheckCollisionPointCircle(pt, bS1,  bR)) pS1  = true;
+            if (CheckCollisionPointCircle(pt, bS2,  bR)) pS2  = true;
+            if (CheckCollisionPointCircle(pt, bFin, bR * 1.15f)) pFin = true;
         }
 
-        // إعادة اللعب عند انتهاء المباراة
-        Rectangle restartRect = {sw * 0.5f - 130.0f * uiScale, sh * 0.58f, 260.0f * uiScale, 68.0f * uiScale};
-        if (matchOver) {
-            for (const auto& tp : touches) {
-                if (CheckCollisionPointRec(tp, restartRect)) {
-                    ResetMatch();
-                    break;
-                }
-            }
-        }
+        Rectangle rstRect = {sw * 0.5f - 130 * sc, sh * 0.58f, 260 * sc, 68 * sc};
+        if (over) for (auto& pt : tp) if (CheckCollisionPointRec(pt, rstRect)) { Reset(); break; }
 
-        // تحديث المؤقتات
-        if (skill1CD > 0.0f) skill1CD = fmaxf(0.0f, skill1CD - dt);
-        if (skill2CD > 0.0f) skill2CD = fmaxf(0.0f, skill2CD - dt);
-        if (aiAttackCD > 0.0f) aiAttackCD = fmaxf(0.0f, aiAttackCD - dt);
-        if (camShake > 0.0f) camShake = fmaxf(0.0f, camShake - dt * 2.5f);
-        if (arenaFlash > 0.0f) arenaFlash = fmaxf(0.0f, arenaFlash - dt * 2.0f);
-        if (finisherCineTimer > 0.0f) finisherCineTimer = fmaxf(0.0f, finisherCineTimer - dt);
+        s1CD = fmaxf(0, s1CD - dt); s2CD = fmaxf(0, s2CD - dt); aiCD = fmaxf(0, aiCD - dt);
+        shake = fmaxf(0, shake - dt * 2.5f); flash = fmaxf(0, flash - dt * 2.0f); cine = fmaxf(0, cine - dt);
 
-        // ==========================================
-        // 4. منطق اللاعب والذكاء الاصطناعي
-        // ==========================================
-        if (!matchOver) {
-            player.animTime += dt;
-            enemy.animTime += dt;
-            if (player.hitFlash > 0.0f) player.hitFlash -= dt;
-            if (enemy.hitFlash > 0.0f) enemy.hitFlash -= dt;
+        if (!over) {
+            p.anim += dt; e.anim += dt;
+            if (p.flash > 0) p.flash -= dt; if (e.flash > 0) e.flash -= dt;
 
-            // --- تحديث اللاعب ---
-            if (player.state == STATE_IDLE || player.state == STATE_MOVE || player.state == STATE_BLOCK) {
-                if (pressFinisher && player.energy >= 100.0f) {
-                    player.state = STATE_FINISHER;
-                    player.stateTimer = 0.85f;
-                    player.hitRegistered = false;
-                    player.energy = 0.0f;
-                    finisherCineTimer = 0.85f;
-                    arenaFlash = 1.0f;
-                    SpawnBurst({player.pos.x, player.pos.y + 1.0f, player.pos.z}, GOLD, 30, 7.5f);
-                } else if (pressSkill1 && skill1CD <= 0.0f && player.energy >= 25.0f) {
-                    player.state = STATE_SKILL_SLAM;
-                    player.stateTimer = 0.65f;
-                    player.hitRegistered = false;
-                    player.energy -= 25.0f;
-                    skill1CD = 3.5f;
-                    Vector3 dir = Vector3Normalize(Vector3Subtract(enemy.pos, player.pos));
-                    player.vel = {dir.x * 8.0f, 9.5f, dir.z * 8.0f};
-                } else if (pressSkill2 && skill2CD <= 0.0f && player.energy >= 20.0f) {
-                    player.energy -= 20.0f;
-                    skill2CD = 2.5f;
-                    player.state = STATE_ATTACK;
-                    player.stateTimer = 0.28f;
-                    player.hitRegistered = true;
-                    Vector3 dir = Vector3Normalize(Vector3Subtract(enemy.pos, player.pos));
-                    player.angle = atan2f(dir.x, dir.z);
-                    energyWaves.push_back({{player.pos.x, 2.0f, player.pos.z}, Vector3Scale(dir, 14.0f), true, true, 1.5f});
-                    SpawnBurst({player.pos.x, 2.0f, player.pos.z}, SKYBLUE, 15, 5.0f);
-                } else if (pressAttack) {
-                    player.state = STATE_ATTACK;
-                    player.stateTimer = 0.35f;
-                    player.hitRegistered = false;
-                } else if (holdBlock) {
-                    player.state = STATE_BLOCK;
-                } else if (Vector2Length(moveInput) > 0.15f) {
-                    player.state = STATE_MOVE;
-                    float spd = 5.4f;
-                    player.pos.x += moveInput.x * spd * dt;
-                    player.pos.z += moveInput.y * spd * dt;
-                    player.angle = atan2f(moveInput.x, moveInput.y);
-                } else {
-                    player.state = STATE_IDLE;
-                }
+            if (p.st == IDLE || p.st == MOVE || p.st == BLK) {
+                if (pFin && p.en >= 100) {
+                    p.st = FIN; p.timer = 0.85f; p.hitReg = false; p.en = 0; cine = 0.85f; flash = 1;
+                    Burst({p.pos.x, p.pos.y + 1, p.pos.z}, GOLD, 30, 7.5f);
+                } else if (pS1 && s1CD <= 0 && p.en >= 25) {
+                    p.st = SLAM; p.timer = 0.65f; p.hitReg = false; p.en -= 25; s1CD = 3.5f;
+                    Vector3 d = Vector3Normalize(Vector3Subtract(e.pos, p.pos));
+                    p.vel = {d.x * 8.0f, 9.5f, d.z * 8.0f};
+                } else if (pS2 && s2CD <= 0 && p.en >= 20) {
+                    p.en -= 20; s2CD = 2.5f; p.st = ATK; p.timer = 0.28f; p.hitReg = true;
+                    Vector3 d = Vector3Normalize(Vector3Subtract(e.pos, p.pos));
+                    p.ang = atan2f(d.x, d.z);
+                    shots.push_back({{p.pos.x, 2, p.pos.z}, Vector3Scale(d, 14), true, 1.5f});
+                    Burst({p.pos.x, 2, p.pos.z}, SKYBLUE, 15, 5);
+                } else if (pAtk) { p.st = ATK; p.timer = 0.35f; p.hitReg = false; }
+                else if (pBlk) { p.st = BLK; }
+                else if (Vector2Length(mv) > 0.15f) {
+                    p.st = MOVE; p.pos.x += mv.x * 5.4f * dt; p.pos.z += mv.y * 5.4f * dt; p.ang = atan2f(mv.x, mv.y);
+                } else p.st = IDLE;
             } else {
-                player.stateTimer -= dt;
-                if (player.state == STATE_ATTACK && !player.hitRegistered && player.stateTimer < 0.20f) {
-                    player.hitRegistered = true;
-                    float dist = Vector3Distance(player.pos, enemy.pos);
-                    if (dist < 2.2f) {
-                        bool blocked = (enemy.state == STATE_BLOCK);
-                        float dmg = blocked ? 3.0f : 10.0f;
-                        enemy.hp = fmaxf(0.0f, enemy.hp - dmg);
-                        enemy.hitFlash = 0.15f;
-                        player.energy = fminf(100.0f, player.energy + 15.0f);
-                        if (!blocked) {
-                            enemy.state = STATE_HITSTUN;
-                            enemy.stateTimer = 0.28f;
-                            camShake = 0.25f;
-                            SpawnBurst({enemy.pos.x, 2.1f, enemy.pos.z}, ORANGE, 18, 6.0f);
-                        } else {
-                            SpawnBurst({enemy.pos.x, 2.0f, enemy.pos.z}, SKYBLUE, 10, 4.0f);
-                        }
+                p.timer -= dt;
+                if (p.st == ATK && !p.hitReg && p.timer < 0.20f) {
+                    p.hitReg = true;
+                    if (Vector3Distance(p.pos, e.pos) < 2.2f) {
+                        bool bk = (e.st == BLK);
+                        e.hp = fmaxf(0, e.hp - (bk ? 3.0f : 10.0f)); e.flash = 0.15f; p.en = fminf(100, p.en + 15);
+                        if (!bk) { e.st = STUN; e.timer = 0.28f; shake = 0.25f; Burst({e.pos.x, 2, e.pos.z}, ORANGE, 18, 6); }
                     }
-                } else if (player.state == STATE_SKILL_SLAM) {
-                    player.vel.y -= 26.0f * dt;
-                    player.pos = Vector3Add(player.pos, Vector3Scale(player.vel, dt));
-                    if (player.pos.y <= 1.0f) {
-                        player.pos.y = 1.0f;
-                        player.vel = {0, 0, 0};
-                        if (!player.hitRegistered) {
-                            player.hitRegist
+                } else if (p.st == SLAM) {
+                    p.vel.y -= 26 * dt; p.pos = Vector3Add(p.pos, Vector3Scale(p.vel, dt));
+                    if (p.pos.y <= 1.0f) {
+                        p.pos.y = 1.0f; p.vel = {0,0,0};
+                        if (!p.hitReg) {
+                            p.hitReg = true; shake = 0.55f;
+                            sws.push_back({{p.pos.x, 1.05f, p.pos.z}, 0.4f, 4.5f, 0.45f, SKYBLUE});
+                            Burst({p.pos.x, 1.2f, p.pos.z}, SKYBLUE, 35, 8.5f);
+                            if (Vector3Distance(p.pos, e.pos) < 3.8f) { e.hp = fmaxf(0, e.hp - 22); e.flash = 0.25f; e.st = STUN; e.timer = 0.55f; }
+                        }
+                        p.st = IDLE;
+                    }
+                } else if (p.st == FIN) {
+                    Vector3 d = Vector3Normalize(Vector3Subtract(e.pos, p.pos)); p.ang = atan2f(d.x, d.z);
+                    if (p.timer > 0.35f) {
+                        p.pos = Vector3Add(p.pos, Vector3Scale(d, 10 * dt));
+                        p.pos.y = 1.0f + sinf((0.85f - p.timer) * 6.0f) * 1.8f;
+                    } else if (!p.hitReg) {
+                        p.hitReg = true; p.pos.y = 1.0f; shake = 1.0f; flash = 1.0f;
+                        sws.push_back({{e.pos.x, 1.05f, e.pos.z}, 0.5f, 6.8f, 0.65f, GOLD});
+                        Burst({e.pos.x, 1.6f, e.pos.z}, GOLD, 65, 11);
+                        if (Vector3Distance(p.pos, e.pos) < 4.5f) { e.hp = fmaxf(0, e.hp - 48); e.flash = 0.4f; e.st = STUN; e.timer = 0.8f; }
+                    }
+                    if (p.timer <= 0) { p.pos.y = 1.0f; p.st = IDLE; }
+                } else if (p.timer <= 0) p.st = IDLE;
+            }
+
+            if (e.st == IDLE || e.st == MOVE || e.st == BLK) {
+                Vector3 tpv = Vector3Subtract(p.pos, e.pos); float dist = Vector3Length(tpv);
+                Vector3 d = dist > 0.01f ? Vector3Scale(tpv, 1.0f / dist) : Vector3{0,0,1}; e.ang = atan2f(d.x, d.z);
+                if (dist > 1.85f) { e.st = MOVE; e.pos = Vector3Add(e.pos, Vector3Scale(d, 3.6f * dt)); }
+                else if (aiCD <= 0) {
+                    int r = GetRandomValue(0, 100);
+                    if (r < 20) { e.st = BLK; e.timer = 0.6f; aiCD = 1.0f; }
+                    else if (r < 40 && e.en >= 30) { e.en -= 30; e.st = SLAM; e.timer = 0.65f; e.hitReg = false; e.vel = {d.x * 5, 8.5f, d.z * 5}; aiCD = 2.0f; }
+                    else { e.st = ATK; e.timer = 0.42f; e.hitReg = false; aiCD = 1.15f; }
+                } else e.st = IDLE;
+            } else {
+                e.timer -= dt;
+                if (e.st == ATK && !e.hitReg && e.timer < 0.22f) {
+                    e.hitReg = true;
+                    if (Vector3Distance(p.pos, e.pos) < 2.2f) {
+                        bool bk = (p.st == BLK); p.hp = fmaxf(0, p.hp - (bk ? 2.5f : 8.5f)); p.flash = 0.15f; e.en = fminf(100, e.en + 18);
+                        if (!bk) { p.st = STUN; p.timer = 0.25f; shake = 0.25f; Burst({p.pos.x, 2, p.pos.z}, RED, 15, 5.5f); }
+                        else { p.en = fminf(100, p.en + 10); Burst({p.pos.x, 2, p.pos.z}, SKYBLUE, 10, 4); }
+                    }
+                } else if (e.st == SLAM) {
+                    e.vel.y -= 26 * dt; e.pos = Vector3Add(e.pos, Vector3Scale(e.vel, dt));
+                    if (e.pos.y <= 1.0f) {
+                        e.pos.y = 1.0f; e.vel = {0,0,0};
+                        if (!e.hitReg) {
+                            e.hitReg = true; shake = 0.45f; sws.push_back({{e.pos.x, 1.05f, e.pos.z}, 0.3f, 3.8f, 0.4f, RED});
+                            Burst({e.pos.x, 1.2f, e.pos.z}, RED, 25, 7);
+                            if (Vector3Distance(p.pos, e.pos) < 3.4f) { p.hp = fmaxf(0, p.hp - (p.st == BLK ? 6.0f : 16.0f)); p.flash = 0.2f; }
+                        }
+                        e.st = IDLE;
+                    }
+                } else if (e.timer <= 0) e.st = IDLE;
+            }
+
+            p.pos.x = ClampF(p.pos.x, -5.5f, 5.5f); p.pos.z = ClampF(p.pos.z, -5.5f, 5.5f);
+            e.pos.x = ClampF(e.pos.x, -5.5f, 5.5f); e.pos.z = ClampF(e.pos.z, -5.5f, 5.5f);
+            p.en = fminf(100, p.en + 3.5f * dt);
+            if (e.hp <= 0) { e.st = KO; over = true; won = true; }
+            else if (p.hp <= 0) { p.st = KO; over = true; won = false; }
+        }
+
+        for (auto& s : shots) {
+            if (!s.active) continue;
+            s.life -= dt; s.pos = Vector3Add(s.pos, Vector3Scale(s.vel, dt));
+            if (s.life <= 0) s.active = false;
+            if (Vector3Distance(s.pos, {e.pos.x, 2, e.pos.z}) < 1.3f) {
+                s.active = false; e.hp = fmaxf(0, e.hp - 15); e.flash = 0.2f; e.st = STUN; e.timer = 0.35f; shake = 0.35f;
+                Burst(s.pos, SKYBLUE, 25, 7);
+            }
+        }
+        for (int i = (int)pts.size() - 1; i >= 0; i--) {
+            pts[i].life -= dt; pts[i].vel.y -= 15 * dt; pts[i].pos = Vector3Add(pts[i].pos, Vector3Scale(pts[i].vel, dt));
+            if (pts[i].life <= 0) pts.erase(pts.begin() + i);
+        }
+        for (int i = (int)sws.size() - 1; i >= 0; i--) {
+            sws[i].life -= dt; sws[i].radius += (sws[i].maxR - sws[i].r) * 8 * dt; sws[i].r = sws[i].radius;
+            if (sws[i].life <= 0) sws.erase(sws.begin() + i);
+        }
+
+        Vector3 mid = Vector3Scale(Vector3Add(p.pos, e.pos), 0.5f);
+        float cd = cine > 0 ? 6.2f : ClampF(8.5f + Vector3Distance(p.pos, e.pos) * 0.55f, 8.5f, 13.5f);
+        Vector3 shk = {shake * GetRandomValue(-100, 100) / 350.0f, shake * GetRandomValue(-100, 100) / 350.0f, 0};
+        cam.target = Vector3Add({mid.x, 2.0f, mid.z}, shk);
+        cam.position = Vector3Add({mid.x * 0.7f, cine > 0 ? 3.8f : 6.2f, mid.z + cd}, shk);
+
+        BeginDrawing();
+        ClearBackground({8, 10, 22, 255});
+        BeginMode3D(cam);
+            DrawArena(t, flash);
+            DrawWrestler(p, t);
+            DrawWrestler(e, t);
+            for (auto& s : shots) if (s.active) { DrawSphere(s.pos, 0.42f, SKYBLUE); DrawSphere(s.pos, 0.65f, {80, 200, 255, 80}); }
+            for (auto& w : sws) { Color c = w.col; c.a = (unsigned char)(200 * ClampF(w.life / 0.5f, 0, 1)); DrawCylinderWires(w.pos, w.r, w.r, 0.08f, 24, c); }
+            for (auto& pt : pts) { Color c = pt.col; c.a = (unsigned char)(255 * ClampF(pt.life / pt.maxL, 0, 1)); DrawSphere(pt.pos, pt.sz, c); }
+        EndMode3D();
+
+        if (flash > 0.05f) DrawRectangle(0, 0, (int)sw, (int)sh, {255, 240, 180, (unsigned char)(flash * 90)});
+        float bw = sw * 0.36f, bh = 22 * sc, ty = 24 * sc, ex = sw - 24 * sc - bw;
+        DrawText("TITAN (YOU)", (int)(24 * sc), (int)(ty - 20 * sc), (int)(18 * sc), SKYBLUE);
+        DrawRectangle((int)(24 * sc), (int)ty, (int)bw, (int)bh, {30, 35, 50, 220});
+        DrawRectangle((int)(24 * sc), (int)ty, (int)(bw * (p.hp / p.maxHp)), (int)bh, p.hp > 35 ? GREEN : RED);
+        DrawRectangle((int)(24 * sc), (int)(ty + bh + 8 * sc), (int)(bw * (p.en / 100.0f)), (int)(12 * sc), p.en >= 100 ? GOLD : Color{0, 200, 255, 255});
+        DrawText("SHADOW (AI)", (int)ex, (int)(ty - 20 * sc), (int)(18 * sc), RED);
+        DrawRectangle((int)ex, (int)ty, (int)bw, (int)bh, {30, 35, 50, 220});
+        DrawRectangle((int)ex, (int)ty, (int)(bw * (e.hp / e.maxHp)), (int)bh, {220, 45, 55, 255});
+
+        DrawCircleV(jC, jR, {255, 255, 255, 35}); DrawCircleV(jK, 30 * sc, {100, 190, 255, 180});
+        auto Btn = [&](Vector2 c, float r, Color col, const char* lbl) {
+            DrawCircleV(c, r, col); DrawCircleLines((int)c.x, (int)c.y, r, WHITE);
+            int fs = (int)(16 * sc); DrawText(lbl, (int)(c.x - MeasureText(lbl, fs) * 0.5f), (int)(c.y - fs * 0.5f), fs, WHITE);
+        };
+        Btn(bAtk, bR, {220, 50, 50, 175}, "HIT");
+        Btn(bBlk, bR, {50, 120, 220, 175}, "BLOCK");
+        Btn(bS1,  bR, s1CD <= 0 ? Color{230, 150, 20, 195} : Color{80, 80, 90, 140}, "SLAM");
+        Btn(bS2,  bR, s2CD <= 0 ? Color{20, 180, 220, 195} : Color{80, 80, 90, 140}, "WAVE");
+        if (p.en >= 100) Btn(bFin, bR * 1.15f, {255, 195, 0, 230}, "FINISH!");
+
+        if (over) {
+            DrawRectangle(0, 0, (int)sw, (int)sh, {0, 0, 0, 160});
+            const char* m = won ? "CHAMPION! YOU WIN!" : "KNOCKOUT! YOU LOSE!";
+            int fs = (int)(40 * sc); DrawText(m, (int)(sw * 0.5f - MeasureText(m, fs) * 0.5f), (int)(sh * 0.38f), fs, won ? GOLD : RED);
+            DrawRectangleRounded(rstRect, 0.3f, 8, {35, 140, 240, 240});
+            int rfs = (int)(24 * sc); DrawText("PLAY AGAIN", (int)(sw * 0.5f - MeasureText("PLAY AGAIN", rfs) * 0.5f), (int)(rstRect.y + 20 * sc), rfs, WHITE);
+        }
+        EndDrawing();
+    }
+    CloseWindow();
+    return 0;
+}
+

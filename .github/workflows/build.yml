@@ -22,14 +22,14 @@ jobs:
     - name: Setup Android SDK
       uses: android-actions/setup-android@v4
 
-    # تثبيت NDK الإصدار 23b وهو الإصدار الموصى به من مطور Raymob
+    # 1. تثبيت NDK r23b (الإصدار الموصى به رسمياً من مطور Raymob)
     - name: Setup Android NDK
       uses: nttld/setup-ndk@v1
       with:
         ndk-version: r23b
         add-to-path: true
 
-    # تثبيت مكونات SDK و CMake المطلوبة
+    # 2. تثبيت SDK API 34 و CMake المطلوب
     - name: Install Android SDK components
       run: |
         sdkmanager "platforms;android-34" "build-tools;34.0.0" "cmake;3.30.3"
@@ -37,11 +37,11 @@ jobs:
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
-    # بناء التطبيق
+    # 3. بناء التطبيق
     - name: Build Android APK
       run: ./gradlew assembleDebug --stacktrace
 
-    # رفع ملف APK الناتج
+    # 4. رفع ملف APK الناتج
     - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
       with:

@@ -21,12 +21,13 @@ static float ClampF(float v, float a, float b) { return v < a ? a : (v > b ? b :
 
 void DrawArena(float t, float fl) {
     float h = 6.2f, y = 1.0f;
-    DrawCube({0, 0.45f, 0}, h * 2.1f, 0.9f, h * 2.1f, {20, 28, 52, 255});
-    DrawCube({0, 0.50f, 0}, h * 2.12f, 0.18f, h * 2.12f, {215, 165, 35, 255});
-    DrawCube({0, y - 0.05f, 0}, h * 2.0f, 0.1f, h * 2.0f, {228, 232, 240, 255});
-    DrawCylinder({0, y + 0.005f, 0}, 2.2f, 2.2f, 0.01f, 28, {25, 45, 95, 255});
-    DrawCylinder({0, y + 0.01f, 0}, 1.5f, 1.5f, 0.01f, 28, {200, 35, 45, 255});
-    DrawCylinder({0, y + 0.015f, 0}, 0.9f, 0.9f, 0.01f, 28, {240, 190, 40, 255});
+    DrawCube({0, 0.42f, 0}, h * 2.1f, 0.84f, h * 2.1f, {20, 28, 52, 255});
+    DrawCube({0, 0.50f, 0}, h * 2.14f, 0.16f, h * 2.14f, {215, 165, 35, 255});
+    DrawCube({0, y - 0.06f, 0}, h * 2.0f, 0.12f, h * 2.0f, {230, 234, 242, 255});
+
+    DrawCylinder({0, y + 0.02f, 0}, 2.2f, 2.2f, 0.02f, 32, {25, 45, 95, 255});
+    DrawCylinder({0, y + 0.05f, 0}, 1.5f, 1.5f, 0.02f, 32, {200, 35, 45, 255});
+    DrawCylinder({0, y + 0.08f, 0}, 0.9f, 0.9f, 0.02f, 32, {240, 190, 40, 255});
 
     Vector3 cr[4] = {{-h, y, -h}, {h, y, -h}, {h, y, h}, {-h, y, h}};
     Color rc[3] = {{220, 45, 55, 255}, {245, 245, 250, 255}, {35, 110, 235, 255}};
@@ -39,24 +40,27 @@ void DrawArena(float t, float fl) {
             DrawCylinderEx(a, b, 0.045f, 0.045f, 8, rc[r]);
         }
     }
-    DrawPlane({0, 0, 0}, {50, 50}, {12, 14, 24, 255});
+    DrawPlane({0, -0.05f, 0}, {50, 50}, {12, 14, 24, 255});
     DrawCube({0, 5.0f, -16.5f}, 11.0f, 6.0f, 0.5f, {15, 20, 35, 255});
     unsigned char g = (unsigned char)(160 + 75 * sinf(t * 3.0f));
-    DrawCube({0, 5.0f, -16.2f}, 9.8f, 4.8f, 0.1f, {40, 120, g, 255});
+    DrawCube({0, 5.0f, -16.1f}, 9.8f, 4.8f, 0.12f, {40, 120, g, 255});
 
     for (int z = -12; z <= 12; z += 2) {
         for (int x = -14; x <= 14; x += 2) {
             if (fabsf((float)x) < 8.5f && fabsf((float)z) < 8.5f) continue;
             float b = 0.25f * fabsf(sinf(t * 4.5f + x * 0.7f + z * 0.5f));
             Color sc = ((x + z) % 2 == 0) ? Color{200, 50, 60, 255} : Color{40, 110, 220, 255};
-            DrawCube({(float)x, 0.7f + b, (float)z}, 0.6f, 1.1f, 0.6f, sc);
-            DrawSphere({(float)x, 1.45f + b, (float)z}, 0.24f, {210, 175, 145, 255});
+            DrawCube({(float)x, 0.65f + b, (float)z}, 0.6f, 1.1f, 0.6f, sc);
+            DrawSphere({(float)x, 1.50f + b, (float)z}, 0.24f, {210, 175, 145, 255});
         }
     }
+
+    rlDisableDepthMask();
     float sw = sinf(t * 1.1f) * 2.5f;
-    unsigned char ba = (unsigned char)(28 + fl * 45);
+    unsigned char ba = (unsigned char)(26 + fl * 45);
     DrawCylinderEx({-8, 14, -8}, {sw, 1, 0}, 0.3f, 3.8f, 12, {80, 180, 255, ba});
     DrawCylinderEx({ 8, 14, -8}, {-sw, 1, 0}, 0.3f, 3.8f, 12, {255, 190, 80, ba});
+    rlEnableDepthMask();
 }
 
 void DrawWrestler(const Wrestler& w, float t) {
@@ -78,50 +82,59 @@ void DrawWrestler(const Wrestler& w, float t) {
     Color g1 = w.flash > 0 ? RED : w.c1;
     Color g2 = w.flash > 0 ? ORANGE : w.c2;
 
-    if (w.en >= 100 && w.st != KO) {
-        float ar = 0.85f + 0.12f * sinf(t * 8);
-        DrawCylinder({0, 0.05f, 0}, ar, ar * 0.4f, 1.6f, 14, w.isP ? Color{255, 215, 0, 55} : Color{255, 40, 40, 55});
-    }
     rlTranslatef(0, by, 0);
 
     for (int s = -1; s <= 1; s += 2) {
         rlPushMatrix();
         rlTranslatef(s * 0.22f, 0.75f, 0);
         rlRotatef(s * leg, 1, 0, 0);
-        DrawCube({0, -0.35f, 0}, 0.28f, 0.72f, 0.28f, sk);
-        DrawCube({0, -0.62f, 0.04f}, 0.31f, 0.26f, 0.36f, g2);
+        DrawCube({0, -0.35f, 0}, 0.28f, 0.70f, 0.28f, sk);
+        DrawCube({0, -0.64f, 0.05f}, 0.32f, 0.26f, 0.38f, g2);
         rlPopMatrix();
     }
 
     rlPushMatrix();
     rlTranslatef(0, 0.85f, 0);
     rlRotatef(lean, 1, 0, 0);
-    DrawCube({0, 0.05f, 0}, 0.72f, 0.32f, 0.44f, g1);
-    DrawCube({0, 0.22f, 0}, 0.75f, 0.12f, 0.46f, {245, 200, 45, 255});
-    DrawCube({0, 0.58f, 0}, 0.84f, 0.62f, 0.48f, sk);
-    DrawSphere({-0.46f, 0.82f, 0}, 0.22f, g1);
-    DrawSphere({ 0.46f, 0.82f, 0}, 0.22f, g1);
-    DrawSphere({0, 1.15f, 0}, 0.26f, sk);
-    DrawCylinder({0, 1.22f, 0}, 0.27f, 0.27f, 0.12f, 14, g1);
-    DrawSphere({-0.09f, 1.16f, 0.23f}, 0.045f, w.isP ? SKYBLUE : RED);
-    DrawSphere({ 0.09f, 1.16f, 0.23f}, 0.045f, w.isP ? SKYBLUE : RED);
+    DrawCube({0, 0.05f, 0}, 0.72f, 0.30f, 0.44f, g1);
+    DrawCube({0, 0.24f, 0}, 0.78f, 0.10f, 0.48f, {245, 200, 45, 255});
+    DrawCube({0, 0.60f, 0}, 0.84f, 0.58f, 0.48f, sk);
+    DrawSphere({-0.48f, 0.82f, 0}, 0.22f, g1);
+    DrawSphere({ 0.48f, 0.82f, 0}, 0.22f, g1);
+    DrawSphere({0, 1.18f, 0}, 0.26f, sk);
+    DrawCylinder({0, 1.27f, 0}, 0.28f, 0.28f, 0.11f, 14, g1);
+    DrawSphere({-0.09f, 1.18f, 0.24f}, 0.045f, w.isP ? SKYBLUE : RED);
+    DrawSphere({ 0.09f, 1.18f, 0.24f}, 0.045f, w.isP ? SKYBLUE : RED);
 
     for (int s = -1; s <= 1; s += 2) {
         rlPushMatrix();
-        rlTranslatef(s * 0.52f, 0.78f, 0);
+        rlTranslatef(s * 0.56f, 0.78f, 0);
         rlRotatef(s < 0 ? la : ra, 1, 0, 0);
-        DrawCube({0, -0.32f, 0}, 0.24f, 0.66f, 0.24f, sk);
-        DrawSphere({0, -0.66f, 0}, 0.15f, g2);
+        DrawCube({0, -0.32f, 0}, 0.24f, 0.64f, 0.24f, sk);
+        DrawSphere({0, -0.66f, 0}, 0.16f, g2);
         rlPopMatrix();
     }
-    if (w.st == BLK) DrawSphere({0, 0.55f, 0.35f}, 0.95f, {80, 200, 255, 65});
+    if (w.st == BLK) {
+        rlDisableDepthMask();
+        DrawSphere({0, 0.55f, 0.35f}, 0.95f, {80, 200, 255, 65});
+        rlEnableDepthMask();
+    }
     rlPopMatrix();
+
+    if (w.en >= 100 && w.st != KO) {
+        rlDisableDepthMask();
+        float ar = 0.85f + 0.12f * sinf(t * 8);
+        DrawCylinder({0, 0.08f, 0}, ar, ar * 0.4f, 1.6f, 14, w.isP ? Color{255, 215, 0, 55} : Color{255, 40, 40, 55});
+        rlEnableDepthMask();
+    }
     rlPopMatrix();
 }
 
 int main() {
+    SetConfigFlags(FLAG_MSAA_4X_HINT);
     InitWindow(0, 0, "3D Wrestling Championship");
     SetTargetFPS(60);
+    rlSetClipPlanes(0.5, 120.0);
 
     std::vector<Particle> pts;
     std::vector<Shockwave> sws;
@@ -147,7 +160,7 @@ int main() {
     };
     Reset();
 
-    Camera3D cam = {{0, 6, 10}, {0, 2, 0}, {0, 1, 0}, 45, CAMERA_PERSPECTIVE};
+    Camera3D cam = {{0, 5, 9}, {0, 2, 0}, {0, 1, 0}, 45, CAMERA_PERSPECTIVE};
 
     while (!WindowShouldClose()) {
         float dt = ClampF(GetFrameTime(), 0.001f, 0.05f), t = (float)GetTime();
@@ -223,7 +236,7 @@ int main() {
                         p.pos.y = 1.0f; p.vel = {0,0,0};
                         if (!p.hitReg) {
                             p.hitReg = true; shake = 0.55f;
-                            sws.push_back({{p.pos.x, 1.05f, p.pos.z}, 0.4f, 4.5f, 0.45f, SKYBLUE});
+                            sws.push_back({{p.pos.x, 1.08f, p.pos.z}, 0.4f, 4.5f, 0.45f, SKYBLUE});
                             Burst({p.pos.x, 1.2f, p.pos.z}, SKYBLUE, 35, 8.5f);
                             if (Vector3Distance(p.pos, e.pos) < 3.8f) { e.hp = fmaxf(0, e.hp - 22); e.flash = 0.25f; e.st = STUN; e.timer = 0.55f; }
                         }
@@ -236,7 +249,7 @@ int main() {
                         p.pos.y = 1.0f + sinf((0.85f - p.timer) * 6.0f) * 1.8f;
                     } else if (!p.hitReg) {
                         p.hitReg = true; p.pos.y = 1.0f; shake = 1.0f; flash = 1.0f;
-                        sws.push_back({{e.pos.x, 1.05f, e.pos.z}, 0.5f, 6.8f, 0.65f, GOLD});
+                        sws.push_back({{e.pos.x, 1.08f, e.pos.z}, 0.5f, 6.8f, 0.65f, GOLD});
                         Burst({e.pos.x, 1.6f, e.pos.z}, GOLD, 65, 11);
                         if (Vector3Distance(p.pos, e.pos) < 4.5f) { e.hp = fmaxf(0, e.hp - 48); e.flash = 0.4f; e.st = STUN; e.timer = 0.8f; }
                     }
@@ -268,7 +281,7 @@ int main() {
                     if (e.pos.y <= 1.0f) {
                         e.pos.y = 1.0f; e.vel = {0,0,0};
                         if (!e.hitReg) {
-                            e.hitReg = true; shake = 0.45f; sws.push_back({{e.pos.x, 1.05f, e.pos.z}, 0.3f, 3.8f, 0.4f, RED});
+                            e.hitReg = true; shake = 0.45f; sws.push_back({{e.pos.x, 1.08f, e.pos.z}, 0.3f, 3.8f, 0.4f, RED});
                             Burst({e.pos.x, 1.2f, e.pos.z}, RED, 25, 7);
                             if (Vector3Distance(p.pos, e.pos) < 3.4f) { p.hp = fmaxf(0, p.hp - (p.st == BLK ? 6.0f : 16.0f)); p.flash = 0.2f; }
                         }
@@ -303,10 +316,10 @@ int main() {
         }
 
         Vector3 mid = Vector3Scale(Vector3Add(p.pos, e.pos), 0.5f);
-        float cd = cine > 0 ? 6.2f : ClampF(8.5f + Vector3Distance(p.pos, e.pos) * 0.55f, 8.5f, 13.5f);
+        float cd = cine > 0 ? 5.6f : ClampF(7.8f + Vector3Distance(p.pos, e.pos) * 0.5f, 7.8f, 12.2f);
         Vector3 shk = {shake * GetRandomValue(-100, 100) / 350.0f, shake * GetRandomValue(-100, 100) / 350.0f, 0};
         cam.target = Vector3Add({mid.x, 2.0f, mid.z}, shk);
-        cam.position = Vector3Add({mid.x * 0.7f, cine > 0 ? 3.8f : 6.2f, mid.z + cd}, shk);
+        cam.position = Vector3Add({mid.x * 0.7f, cine > 0 ? 3.5f : 5.2f, mid.z + cd}, shk);
 
         BeginDrawing();
         ClearBackground({8, 10, 22, 255});
@@ -314,7 +327,7 @@ int main() {
             DrawArena(t, flash);
             DrawWrestler(p, t);
             DrawWrestler(e, t);
-            for (auto& s : shots) if (s.active) { DrawSphere(s.pos, 0.42f, SKYBLUE); DrawSphere(s.pos, 0.65f, {80, 200, 255, 80}); }
+            for (auto& s : shots) if (s.active) { DrawSphere(s.pos, 0.42f, SKYBLUE); }
             for (auto& w : sws) { Color c = w.col; c.a = (unsigned char)(200 * ClampF(w.life / 0.5f, 0, 1)); DrawCylinderWires(w.pos, w.r, w.r, 0.08f, 24, c); }
             for (auto& pt : pts) { Color c = pt.col; c.a = (unsigned char)(255 * ClampF(pt.life / pt.maxL, 0, 1)); DrawSphere(pt.pos, pt.sz, c); }
         EndMode3D();

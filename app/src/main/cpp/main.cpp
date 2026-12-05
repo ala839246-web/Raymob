@@ -134,7 +134,6 @@ int main() {
     SetConfigFlags(FLAG_MSAA_4X_HINT);
     InitWindow(0, 0, "3D Wrestling Championship");
     SetTargetFPS(60);
-    rlSetClipPlanes(0.5, 120.0);
 
     std::vector<Particle> pts;
     std::vector<Shockwave> sws;
@@ -149,14 +148,15 @@ int main() {
     };
 
     Wrestler p = {}, e = {};
-    float s1CD = 0, s2CD = 0, aiCD = 1.2f, shake = 0, cine = 0, flash = 0;
+    float s1CD = 0, s2CD = 0, aiCD = 1.2f, shake = 0, cine = 0, flash = 0, comboTimer = 0;
+    int combo = 0, wins = 0;
     bool over = false, won = false;
 
     auto Reset = [&]() {
         p = {{-2.5f, 1, 0}, {0,0,0}, PI/2, 100, 100, 35, 0, 0, 0, false, true, IDLE, {25,115,240,255}, {240,190,35,255}};
         e = {{ 2.5f, 1, 0}, {0,0,0}, -PI/2, 120, 120, 0, 0, 0, 0, false, false, IDLE, {210,35,45,255}, {30,30,35,255}};
         pts.clear(); sws.clear(); shots.clear();
-        s1CD = s2CD = shake = cine = flash = 0; aiCD = 1.2f; over = won = false;
+        s1CD = s2CD = shake = cine = flash = comboTimer = 0; combo = 0; aiCD = 1.2f; over = won = false;
     };
     Reset();
 
@@ -197,6 +197,7 @@ int main() {
 
         s1CD = fmaxf(0, s1CD - dt); s2CD = fmaxf(0, s2CD - dt); aiCD = fmaxf(0, aiCD - dt);
         shake = fmaxf(0, shake - dt * 2.5f); flash = fmaxf(0, flash - dt * 2.0f); cine = fmaxf(0, cine - dt);
+        if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0) combo = 0; }
 
         if (!over) {
             p.anim += dt; e.anim += dt;
@@ -225,10 +226,15 @@ int main() {
                 p.timer -= dt;
                 if (p.st == ATK && !p.hitReg && p.timer < 0.20f) {
                     p.hitReg = true;
-                    if (Vector3Distance(p.pos, e.pos) < 2.2f) {
+                    if (Vector3Distance(p.pos, e.pos) < 2.3f) {
                         bool bk = (e.st == BLK);
                         e.hp = fmaxf(0, e.hp - (bk ? 3.0f : 10.0f)); e.flash = 0.15f; p.en = fminf(100, p.en + 15);
-                        if (!bk) { e.st = STUN; e.timer = 0.28f; shake = 0.25f; Burst({e.pos.x, 2, e.pos.z}, ORANGE, 18, 6); }
+                        if (!bk) {
+                            e.st = STUN; e.timer = 0.28f; shake = 0.25f; combo++; comboTimer = 2.0f;
+                            Vector3 kb = Vector3Normalize(Vector3Subtract(e.pos, p.pos));
+                            e.pos = Vector3Add(e.pos, Vector3Scale(kb, 0.45f));
+                            Burst({e.pos.x, 2, e.pos.z}, ORANGE, 18, 6);
+                        }
                     }
                 } else if (p.st == SLAM) {
                     p.vel.y -= 26 * dt; p.pos = Vector3Add(p.pos, Vector3Scale(p.vel, dt));
@@ -238,7 +244,10 @@ int main() {
                             p.hitReg = true; shake = 0.55f;
                             sws.push_back({{p.pos.x, 1.08f, p.pos.z}, 0.4f, 4.5f, 0.45f, SKYBLUE});
                             Burst({p.pos.x, 1.2f, p.pos.z}, SKYBLUE, 35, 8.5f);
-                            if (Vector3Distance(p.pos, e.pos) < 3.8f) { e.hp = fmaxf(0, e.hp - 22); e.flash = 0.25f; e.st = STUN; e.timer = 0.55f; }
+                            if (Vector3Distance(p.pos, e.pos) < 3.8f) {
+                                e.hp = fmaxf(0, e.hp - 22); e.flash = 0.25f; e.st = STUN; e.timer = 0.55f;
+                                combo++; comboTimer = 2.0f;
+                            }
                         }
                         p.st = IDLE;
                     }
@@ -251,7 +260,10 @@ int main() {
                         p.hitReg = true; p.pos.y = 1.0f; shake = 1.0f; flash = 1.0f;
                         sws.push_back({{e.pos.x, 1.08f, e.pos.z}, 0.5f, 6.8f, 0.65f, GOLD});
                         Burst({e.pos.x, 1.6f, e.pos.z}, GOLD, 65, 11);
-                        if (Vector3Distance(p.pos, e.pos) < 4.5f) { e.hp = fmaxf(0, e.hp - 48); e.flash = 0.4f; e.st = STUN; e.timer = 0.8f; }
+                        if (Vector3Distance(p.pos, e.pos) < 4.5f) {
+                            e.hp = fmaxf(0, e.hp - 48); e.flash = 0.4f; e.st = STUN; e.timer = 0.8f;
+                            combo += 3; comboTimer = 2.5f;
+                        }
                     }
                     if (p.timer <= 0) { p.pos.y = 1.0f; p.st = IDLE; }
                 } else if (p.timer <= 0) p.st = IDLE;
@@ -293,7 +305,7 @@ int main() {
             p.pos.x = ClampF(p.pos.x, -5.5f, 5.5f); p.pos.z = ClampF(p.pos.z, -5.5f, 5.5f);
             e.pos.x = ClampF(e.pos.x, -5.5f, 5.5f); e.pos.z = ClampF(e.pos.z, -5.5f, 5.5f);
             p.en = fminf(100, p.en + 3.5f * dt);
-            if (e.hp <= 0) { e.st = KO; over = true; won = true; }
+            if (e.hp <= 0) { e.st = KO; over = true; won = true; wins++; }
             else if (p.hp <= 0) { p.st = KO; over = true; won = false; }
         }
 
@@ -303,7 +315,7 @@ int main() {
             if (s.life <= 0) s.active = false;
             if (Vector3Distance(s.pos, {e.pos.x, 2, e.pos.z}) < 1.3f) {
                 s.active = false; e.hp = fmaxf(0, e.hp - 15); e.flash = 0.2f; e.st = STUN; e.timer = 0.35f; shake = 0.35f;
-                Burst(s.pos, SKYBLUE, 25, 7);
+                combo++; comboTimer = 2.0f; Burst(s.pos, SKYBLUE, 25, 7);
             }
         }
         for (int i = (int)pts.size() - 1; i >= 0; i--) {
@@ -324,6 +336,13 @@ int main() {
         BeginDrawing();
         ClearBackground({8, 10, 22, 255});
         BeginMode3D(cam);
+            rlMatrixMode(RL_PROJECTION);
+            rlLoadIdentity();
+            double topP = 0.5 * tan(cam.fovy * 0.5 * DEG2RAD);
+            double rightP = topP * (sw / sh);
+            rlFrustum(-rightP, rightP, -topP, topP, 0.5, 120.0);
+            rlMatrixMode(RL_MODELVIEW);
+
             DrawArena(t, flash);
             DrawWrestler(p, t);
             DrawWrestler(e, t);
@@ -334,13 +353,19 @@ int main() {
 
         if (flash > 0.05f) DrawRectangle(0, 0, (int)sw, (int)sh, {255, 240, 180, (unsigned char)(flash * 90)});
         float bw = sw * 0.36f, bh = 22 * sc, ty = 24 * sc, ex = sw - 24 * sc - bw;
-        DrawText("TITAN (YOU)", (int)(24 * sc), (int)(ty - 20 * sc), (int)(18 * sc), SKYBLUE);
+        DrawText(TextFormat("TITAN (WINS: %d)", wins), (int)(24 * sc), (int)(ty - 20 * sc), (int)(18 * sc), SKYBLUE);
         DrawRectangle((int)(24 * sc), (int)ty, (int)bw, (int)bh, {30, 35, 50, 220});
         DrawRectangle((int)(24 * sc), (int)ty, (int)(bw * (p.hp / p.maxHp)), (int)bh, p.hp > 35 ? GREEN : RED);
         DrawRectangle((int)(24 * sc), (int)(ty + bh + 8 * sc), (int)(bw * (p.en / 100.0f)), (int)(12 * sc), p.en >= 100 ? GOLD : Color{0, 200, 255, 255});
         DrawText("SHADOW (AI)", (int)ex, (int)(ty - 20 * sc), (int)(18 * sc), RED);
         DrawRectangle((int)ex, (int)ty, (int)bw, (int)bh, {30, 35, 50, 220});
         DrawRectangle((int)ex, (int)ty, (int)(bw * (e.hp / e.maxHp)), (int)bh, {220, 45, 55, 255});
+
+        if (combo > 1) {
+            const char* cTxt = TextFormat("COMBO x%d!", combo);
+            int cfs = (int)(26 * sc);
+            DrawText(cTxt, (int)(sw * 0.5f - MeasureText(cTxt, cfs) * 0.5f), (int)(65 * sc), cfs, GOLD);
+        }
 
         DrawCircleV(jC, jR, {255, 255, 255, 35}); DrawCircleV(jK, 30 * sc, {100, 190, 255, 180});
         auto Btn = [&](Vector2 c, float r, Color col, const char* lbl) {
@@ -350,18 +375,4 @@ int main() {
         Btn(bAtk, bR, {220, 50, 50, 175}, "HIT");
         Btn(bBlk, bR, {50, 120, 220, 175}, "BLOCK");
         Btn(bS1,  bR, s1CD <= 0 ? Color{230, 150, 20, 195} : Color{80, 80, 90, 140}, "SLAM");
-        Btn(bS2,  bR, s2CD <= 0 ? Color{20, 180, 220, 195} : Color{80, 80, 90, 140}, "WAVE");
-        if (p.en >= 100) Btn(bFin, bR * 1.15f, {255, 195, 0, 230}, "FINISH!");
-
-        if (over) {
-            DrawRectangle(0, 0, (int)sw, (int)sh, {0, 0, 0, 160});
-            const char* m = won ? "CHAMPION! YOU WIN!" : "KNOCKOUT! YOU LOSE!";
-            int fs = (int)(40 * sc); DrawText(m, (int)(sw * 0.5f - MeasureText(m, fs) * 0.5f), (int)(sh * 0.38f), fs, won ? GOLD : RED);
-            DrawRectangleRounded(rstRect, 0.3f, 8, {35, 140, 240, 240});
-            int rfs = (int)(24 * sc); DrawText("PLAY AGAIN", (int)(sw * 0.5f - MeasureText("PLAY AGAIN", rfs) * 0.5f), (int)(rstRect.y + 20 * sc), rfs, WHITE);
-        }
-        EndDrawing();
-    }
-    CloseWindow();
-    return 0;
-}
+        Btn(bS2,  bR, s2CD <= 0 ? Color{20, 180, 220, 1

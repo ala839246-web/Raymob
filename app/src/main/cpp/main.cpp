@@ -55,21 +55,20 @@ int main() {
     std::vector<Shot> shots;
     SpawnInitialEnemies(enemies);
 
-    // عصا تحكم لمس: النصف الأيسر للحركة.
+    // عصا تحكم لمس: النصف الأيسر للحركة
     Vector2 joyOrigin = { 105.0f, (float)screenH - 115.0f };
     Vector2 joyNow = joyOrigin;
     bool joyActive = false;
     int joyTouchId = -1;
     const float joyRadius = 72.0f;
 
-    // لمس النصف الأيمن: سحب للتصويب.
+    // لمس النصف الأيمن: سحب للتصويب
     bool aimTouchActive = false;
     int aimTouchId = -1;
     Vector2 lastAimTouch = { 0.0f, 0.0f };
     float aimYaw = 0.0f;
     float aimPitch = 0.0f;
 
-    // زر إطلاق مخصص للأندرويد.
     Rectangle fireBtn = { (float)screenW - 185.0f, (float)screenH - 175.0f, 135.0f, 115.0f };
     Rectangle retryBtn = { (float)screenW / 2.0f - 120.0f, (float)screenH / 2.0f + 75.0f, 240.0f, 60.0f };
 
@@ -77,14 +76,12 @@ int main() {
     float enemySpawnTimer = 0.0f;
 
     while (!WindowShouldClose()) {
-        float dt = GetFrameTime();
-        dt = ClampFloat(dt, 0.0f, 0.033f);
+        float dt = ClampFloat(GetFrameTime(), 0.0f, 0.033f);
 
         if (!gameOver) {
             shootCooldown -= dt;
             enemySpawnTimer += dt;
 
-            // تحكم لوحة المفاتيح للاختبار على الحاسوب.
             float moveX = 0.0f;
             float moveZ = 0.0f;
             if (IsKeyDown(KEY_A) || IsKeyDown(KEY_LEFT)) moveX -= 1.0f;

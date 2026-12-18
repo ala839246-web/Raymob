@@ -28,7 +28,26 @@ android {
             FEATURE_MICROPHONE     : "false",
             FEATURE_GPS            : "false",
             FEATURE_BLUETOOTH      : "false",
-            FEATURE_WIFI           : "false"
+            FEATURE_WIFI           : "false",
+            FEATURE_VIBRATION      : "false",
+            FEATURE_VIBRATOR       : "false",
+            FEATURE_TOUCHSCREEN    : "true",
+            FEATURE_GAMEPAD        : "false",
+            FEATURE_OPENGLES       : "true",
+            FEATURE_VULKAN         : "false",
+            FEATURE_NFC            : "false",
+            FEATURE_TELEPHONY      : "false",
+            FEATURE_FINGERPRINT    : "false",
+            FEATURE_LOCATION       : "false",
+            FEATURE_STORAGE        : "false",
+            FEATURE_INTERNET       : "false",
+            FEATURE_NETWORK        : "false",
+            FEATURE_SENSOR         : "false",
+            FEATURE_STEP_COUNTER   : "false",
+            FEATURE_STEP_DETECTOR  : "false",
+            FEATURE_HEART_RATE     : "false",
+            FEATURE_COMPASS        : "false",
+            FEATURE_AUDIO          : "false"
         ]
 
         externalNativeBuild {

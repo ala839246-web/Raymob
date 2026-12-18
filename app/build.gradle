@@ -13,6 +13,24 @@ android {
         versionCode 1
         versionName "1.0"
 
+        manifestPlaceholders = [
+            APP_LIB_NAME           : "raymob",
+            APP_ORIENTATION        : "landscape",
+            FEATURE_ACCELEROMETER  : "false",
+            FEATURE_GYROSCOPE      : "false",
+            FEATURE_MAGNETOMETER   : "false",
+            FEATURE_LIGHT          : "false",
+            FEATURE_PROXIMITY      : "false",
+            FEATURE_BAROMETER      : "false",
+            FEATURE_TEMPERATURE    : "false",
+            FEATURE_HUMIDITY       : "false",
+            FEATURE_CAMERA         : "false",
+            FEATURE_MICROPHONE     : "false",
+            FEATURE_GPS            : "false",
+            FEATURE_BLUETOOTH      : "false",
+            FEATURE_WIFI           : "false"
+        ]
+
         externalNativeBuild {
             cmake {
                 cppFlags "-std=c++17"

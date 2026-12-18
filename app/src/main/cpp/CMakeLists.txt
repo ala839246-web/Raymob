@@ -4,11 +4,15 @@ project(raymob LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# منع تحويل التحذيرات إلى أخطاء (مثل تحذيرات NDK 25 داخل raylib)
-string(REPLACE "-Werror" "" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
-string(REPLACE "-Werror" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+# إزالة أي علم خاطئ مثل "-Wformat =format-security" من أعلام C/C++
+foreach(flag_var
+    CMAKE_C_FLAGS CMAKE_C_FLAGS_DEBUG CMAKE_C_FLAGS_RELEASE
+    CMAKE_CXX_FLAGS CMAKE_CXX_FLAGS_DEBUG CMAKE_CXX_FLAGS_RELEASE)
+    string(REPLACE "-Wformat =format-security" "-Wformat-security" ${flag_var} "${${flag_var}}")
+    string(REPLACE "=format-security" "" ${flag_var} "${${flag_var}}")
+    string(REPLACE "-Werror" "" ${flag_var} "${${flag_var}}")
+endforeach()
 
-# مسار raylib المدمج داخل المشروع (عدّله إذا كان مختلفًا في مستودعك)
 set(RAYLIB_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps/raylib")
 
 set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
@@ -18,7 +22,6 @@ if(EXISTS "${RAYLIB_SRC_DIR}/CMakeLists.txt")
     add_subdirectory("${RAYLIB_SRC_DIR}" raylib_build)
 endif()
 
-# ملفات اللعبة
 add_library(raymob SHARED
     main.cpp
 )
@@ -34,6 +37,10 @@ target_compile_definitions(raymob PRIVATE
 )
 
 if(TARGET raylib)
+    target_compile_definitions(raymob PRIVATE
+        PLATFORM_ANDROID
+        GRAPHICS_API_OPENGL_ES2
+    )
     target_compile_definitions(raylib PRIVATE
         PLATFORM_ANDROID
         GRAPHICS_API_OPENGL_ES2

@@ -55,14 +55,12 @@ int main() {
     std::vector<Shot> shots;
     SpawnInitialEnemies(enemies);
 
-    // عصا تحكم لمس: النصف الأيسر للحركة
     Vector2 joyOrigin = { 105.0f, (float)screenH - 115.0f };
     Vector2 joyNow = joyOrigin;
     bool joyActive = false;
     int joyTouchId = -1;
     const float joyRadius = 72.0f;
 
-    // لمس النصف الأيمن: سحب للتصويب
     bool aimTouchActive = false;
     int aimTouchId = -1;
     Vector2 lastAimTouch = { 0.0f, 0.0f };

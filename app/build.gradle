@@ -1,69 +1,16 @@
-plugins {
-    id 'com.android.application'
-}
-
-def updateFile(String filePath, String target, String replacement) {
-    def file = new File(filePath)
-    if (file.exists()) {
-        def content = file.getText('UTF-8')
-        def updated = content.replace(target, replacement)
-        file.write(updated, 'UTF-8')
-    }
-}
-
-def isAtLeastOnePropertyTrueForPrefix(String prefix) {
-    return project.properties.any { k, v ->
-        k.toString().startsWith(prefix) && v.toString().toBoolean()
-    }
-}
-
 android {
-    namespace 'com.raylib.raymob'
     compileSdk 34
 
     defaultConfig {
-        applicationId 'com.raylib.raymob'
-        minSdk 24
+        minSdk 21
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
-
-        ndk {
-            abiFilters 'arm64-v8a'
-        }
-
-        externalNativeBuild {
-            cmake {
-                cppFlags '-std=c++17'
-                arguments '-DANDROID_STL=c++_shared'
-            }
-        }
-    }
-
-    buildTypes {
-        release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-        }
-        debug {
-            debuggable true
-        }
-    }
-
-    externalNativeBuild {
-        cmake {
-            path 'src/main/cpp/CMakeLists.txt'
-            version '3.22.1'
-        }
-    }
-
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
     }
 }
 
-dependencies {
-    implementation 'androidx.appcompat:appcompat:1.6.1'
-    implementation 'com.google.android.material:material:1.11.0'
+configurations.all {
+    resolutionStrategy {
+        force 'androidx.core:core:1.12.0'
+        force 'androidx.core:core-ktx:1.12.0'
+        force 'androidx.appcompat:appcompat:1.6.1'
+    }
 }
